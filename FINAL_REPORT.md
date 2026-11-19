@@ -231,7 +231,7 @@ Import `ecommerce_k8s_postman_collection.json` and `ecommerce_k8s_postman_enviro
 
 ## 11. GitHub Link
 
-`https://github.com/<your-username>/<your-k8s-final-repo>` *(Update after pushing `ecommerce-k8s-final/` to its dedicated GitHub repository.)*
+https://github.com/Pochhay/ecommerce-k8s-final
 
 ---
 
