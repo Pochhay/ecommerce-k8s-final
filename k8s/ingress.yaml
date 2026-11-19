@@ -1,0 +1,58 @@
+# ==============================================================================
+# NGINX Simple Fanout Ingress — Domain: aupp.com
+# ==============================================================================
+# Implements Simple Fanout DNS (Class 10.1 pattern):
+#   - Single domain (aupp.com) routing traffic by URL path to multiple Services.
+#   - All API endpoints (/api, /health, /) route STRICTLY through gateway-service.
+#   - No backend microservice (auth, order, product, inventory, cart, review,
+#     notification) is exposed directly; all remain ClusterIP internal-only.
+#   - /logs and /pod-logs fan out to log-viewer-service (nginx sidecar serving
+#     shared Kubernetes Volumes: PVC + emptyDir).
+# ==============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ecommerce-ingress
+  labels:
+    project: ecommerce
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: aupp.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway-service
+                port:
+                  number: 8000
+          - path: /health
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway-service
+                port:
+                  number: 8000
+          - path: /logs
+            pathType: Prefix
+            backend:
+              service:
+                name: log-viewer-service
+                port:
+                  number: 80
+          - path: /pod-logs
+            pathType: Prefix
+            backend:
+              service:
+                name: log-viewer-service
+                port:
+                  number: 80
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway-service
+                port:
+                  number: 8000

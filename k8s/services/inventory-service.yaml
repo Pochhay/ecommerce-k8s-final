@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory-service
+  labels:
+    app: inventory-service
+    tier: backend
+    project: ecommerce
+spec:
+  type: ClusterIP
+  selector:
+    app: inventory-service
+  ports:
+    - protocol: TCP
+      port: 8004
+      targetPort: 8004

@@ -1,0 +1,39 @@
+# ==============================================================================
+# Kubernetes Shared Persistent Volume & Claim (Cross-Pod Shared Logs)
+# ==============================================================================
+# Demonstrates cluster-wide shared log storage mounted across all microservice
+# Pods and served live by the nginx-log-viewer sidecar container.
+# (In addition, gateway-deployment.yaml uses an emptyDir volume named
+# 'shared-dir' for same-Pod multi-container communication as taught in class.)
+# ==============================================================================
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: ecommerce-logs-pv
+  labels:
+    type: local
+    project: ecommerce
+spec:
+  storageClassName: manual
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  hostPath:
+    path: /mnt/data/ecommerce-logs
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ecommerce-logs-pvc
+  labels:
+    project: ecommerce
+spec:
+  storageClassName: manual
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 1Gi

@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-deployment
+  labels:
+    app: order-service
+    tier: backend
+    project: ecommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: order-service
+  template:
+    metadata:
+      name: order-pod
+      labels:
+        app: order-service
+        tier: backend
+        project: ecommerce
+    spec:
+      volumes:
+        - name: cluster-logs
+          persistentVolumeClaim:
+            claimName: ecommerce-logs-pvc
+      containers:
+        - name: order-container
+          image: ecommerce-order:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8002
+          env:
+            - name: PORT
+              value: "8002"
+            - name: SERVICE_NAME
+              value: "order-service"
+            - name: DB_NAME
+              value: "orderdb"
+            - name: INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: CLUSTER_LOG_DIR
+              valueFrom:
+                configMapKeyRef:
+                  name: ecommerce-config
+                  key: CLUSTER_LOG_DIR
+            - name: MONGODB_URI_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: ecommerce-secrets
+                  key: MONGODB_URI_BASE
+          volumeMounts:
+            - name: cluster-logs
+              mountPath: /var/log/cluster
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            initialDelaySeconds: 15
+            periodSeconds: 20

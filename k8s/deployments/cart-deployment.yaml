@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cart-deployment
+  labels:
+    app: cart-service
+    tier: backend
+    project: ecommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cart-service
+  template:
+    metadata:
+      name: cart-pod
+      labels:
+        app: cart-service
+        tier: backend
+        project: ecommerce
+    spec:
+      volumes:
+        - name: cluster-logs
+          persistentVolumeClaim:
+            claimName: ecommerce-logs-pvc
+      containers:
+        - name: cart-container
+          image: ecommerce-cart:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8005
+          env:
+            - name: PORT
+              value: "8005"
+            - name: SERVICE_NAME
+              value: "cart-service"
+            - name: DB_NAME
+              value: "cartdb"
+            - name: INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: CLUSTER_LOG_DIR
+              valueFrom:
+                configMapKeyRef:
+                  name: ecommerce-config
+                  key: CLUSTER_LOG_DIR
+            - name: MONGODB_URI_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: ecommerce-secrets
+                  key: MONGODB_URI_BASE
+          volumeMounts:
+            - name: cluster-logs
+              mountPath: /var/log/cluster
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8005
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8005
+            initialDelaySeconds: 15
+            periodSeconds: 20

@@ -1,0 +1,104 @@
+# ==============================================================================
+# API Gateway Deployment (Multi-Container Pod + Shared Volumes)
+# ==============================================================================
+# Implements:
+#   - Horizontal scaling: replicas: 2 (matches Class 07.1 Deployment pattern)
+#   - Multi-container shared volume communication (matches Class 12.1 pattern):
+#       * Container 1 (gateway-container): Node.js API Gateway (port 8000)
+#         writes logs to both 'shared-dir' (emptyDir) and 'cluster-logs' (PVC).
+#       * Container 2 (nginx-log-viewer): nginx:alpine (port 80) mounts the
+#         exact same volumes read-only and serves live logs at /pod-logs/ and
+#         /logs/ via Ingress Fanout.
+# ==============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway-deployment
+  labels:
+    app: gateway-service
+    tier: gateway
+    project: ecommerce
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: gateway-service
+  template:
+    metadata:
+      name: gateway-pod
+      labels:
+        app: gateway-service
+        tier: gateway
+        project: ecommerce
+    spec:
+      volumes:
+        # 1. Same-Pod shared emptyDir volume (Class 12.1 multi-container pattern)
+        - name: shared-dir
+          emptyDir: {}
+        # 2. Cluster-wide PersistentVolumeClaim shared across all Pods
+        - name: cluster-logs
+          persistentVolumeClaim:
+            claimName: ecommerce-logs-pvc
+      containers:
+        - name: gateway-container
+          image: ecommerce-gateway:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: http-api
+          envFrom:
+            - configMapRef:
+                name: ecommerce-config
+          env:
+            - name: PORT
+              value: "8000"
+            - name: INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ecommerce-secrets
+                  key: JWT_SECRET
+          volumeMounts:
+            - name: shared-dir
+              mountPath: /shared-dir
+            - name: cluster-logs
+              mountPath: /var/log/cluster
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+
+        - name: nginx-log-viewer
+          image: nginx:alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+              name: http-logs
+          volumeMounts:
+            - name: shared-dir
+              mountPath: /usr/share/nginx/html/pod-logs
+              readOnly: true
+            - name: cluster-logs
+              mountPath: /usr/share/nginx/html/logs
+              readOnly: true
+          readinessProbe:
+            tcpSocket:
+              port: 80
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 20

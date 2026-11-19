@@ -1,0 +1,20 @@
+{
+  "name": "cart-service",
+  "version": "1.0.0",
+  "description": "Shopping Cart Microservice",
+  "main": "cartService.js",
+  "scripts": {
+    "start": "node cartService.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "mongoose": "^9.12.2"
+  }
+}

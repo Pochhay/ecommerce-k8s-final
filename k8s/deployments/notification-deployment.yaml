@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-deployment
+  labels:
+    app: notification-service
+    tier: backend
+    project: ecommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      name: notification-pod
+      labels:
+        app: notification-service
+        tier: backend
+        project: ecommerce
+    spec:
+      volumes:
+        - name: cluster-logs
+          persistentVolumeClaim:
+            claimName: ecommerce-logs-pvc
+      containers:
+        - name: notification-container
+          image: ecommerce-notification:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8008
+          env:
+            - name: PORT
+              value: "8008"
+            - name: SERVICE_NAME
+              value: "notification-service"
+            - name: DB_NAME
+              value: "notificationdb"
+            - name: INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: CLUSTER_LOG_DIR
+              valueFrom:
+                configMapKeyRef:
+                  name: ecommerce-config
+                  key: CLUSTER_LOG_DIR
+            - name: MONGODB_URI_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: ecommerce-secrets
+                  key: MONGODB_URI_BASE
+          volumeMounts:
+            - name: cluster-logs
+              mountPath: /var/log/cluster
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8008
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8008
+            initialDelaySeconds: 15
+            periodSeconds: 20

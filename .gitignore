@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Secrets & Environment Files (NEVER commit MongoDB Atlas credentials!)
+.env
+**/.env
+k8s/00-secret.yaml
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS Metadata
+.DS_Store
+Thumbs.db

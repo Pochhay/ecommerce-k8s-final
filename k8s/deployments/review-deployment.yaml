@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: review-deployment
+  labels:
+    app: review-service
+    tier: backend
+    project: ecommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: review-service
+  template:
+    metadata:
+      name: review-pod
+      labels:
+        app: review-service
+        tier: backend
+        project: ecommerce
+    spec:
+      volumes:
+        - name: cluster-logs
+          persistentVolumeClaim:
+            claimName: ecommerce-logs-pvc
+      containers:
+        - name: review-container
+          image: ecommerce-review:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8007
+          env:
+            - name: PORT
+              value: "8007"
+            - name: SERVICE_NAME
+              value: "review-service"
+            - name: DB_NAME
+              value: "reviewdb"
+            - name: INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: CLUSTER_LOG_DIR
+              valueFrom:
+                configMapKeyRef:
+                  name: ecommerce-config
+                  key: CLUSTER_LOG_DIR
+            - name: MONGODB_URI_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: ecommerce-secrets
+                  key: MONGODB_URI_BASE
+          volumeMounts:
+            - name: cluster-logs
+              mountPath: /var/log/cluster
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8007
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8007
+            initialDelaySeconds: 15
+            periodSeconds: 20
