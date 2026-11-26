@@ -9,10 +9,8 @@ REGISTRY="${1:-}"
 PUSH="${2:-}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-if [[ "$PUSH" != "--push" ]]; then
-  echo "==> Pointing Docker CLI to Minikube's internal Docker daemon..."
-  eval "$(minikube -p minikube docker-env)"
-fi
+echo "==> Pulling latest node:alpine base image..."
+docker pull node:alpine
 
 declare -A SERVICES=(
   ["gateway-service"]="ecommerce-gateway"
@@ -32,11 +30,17 @@ for dir in "${!SERVICES[@]}"; do
     tag="${REGISTRY}/${img}:latest"
   fi
   echo "==> Building ${tag}..."
-  docker build --pull -t "${tag}" "${ROOT_DIR}/services/${dir}"
+  docker build -t "${tag}" "${ROOT_DIR}/services/${dir}"
   if [[ "$PUSH" == "--push" ]]; then
     echo "==> Pushing ${tag}..."
     docker push "${tag}"
+  else
+    echo "==> Loading ${tag} into Minikube..."
+    minikube -p minikube image load "${tag}" --overwrite=true
   fi
 done
 
 echo "All 8 microservice images built successfully!"
+if [[ "$PUSH" != "--push" ]]; then
+  minikube -p minikube image ls | grep ecommerce- || true
+fi

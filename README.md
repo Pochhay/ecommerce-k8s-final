@@ -94,7 +94,7 @@ Add this line and save:
 ```
 
 ### Step 3: Build Latest Docker Images (`node:alpine`)
-**Option A — Build directly inside Minikube (Fastest, no Docker Hub push needed):**
+**Option A — Build locally & load into Minikube (Fastest, works with containerd & docker runtimes, no Docker Hub push needed):**
 ```powershell
 .\scripts\build-images.ps1
 ```

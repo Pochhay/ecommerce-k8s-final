@@ -2,8 +2,9 @@
 .SYNOPSIS
     Build all 8 E-Commerce microservice Docker images (using node:alpine latest).
 .DESCRIPTION
-    Default mode: Builds directly inside Minikube's Docker daemon so Kubernetes
-    uses the images immediately with imagePullPolicy: IfNotPresent (no Docker Hub required).
+    Default mode: Builds all 8 images locally with Docker and loads them into Minikube
+    via `minikube image load` (works with both `containerd` and `docker` runtimes,
+    and requires no Docker Hub push).
 
     Docker Hub mode (Class 07.1 workflow):
         .\scripts\build-images.ps1 -Registry <dockerhub-username> -Push
@@ -27,16 +28,15 @@ $Services = @(
     @{ Dir = "notification-service"; Image = "ecommerce-notification" }
 )
 
-if (-not $Push) {
-    Write-Host "==> Pointing Docker CLI to Minikube's internal Docker daemon..." -ForegroundColor Cyan
-    & minikube -p minikube docker-env --shell powershell | Invoke-Expression
-}
+Write-Host "==> Pulling latest node:alpine base image..." -ForegroundColor Cyan
+docker pull node:alpine
+if ($LASTEXITCODE -ne 0) { throw "Failed to pull node:alpine (is Docker Desktop running?)" }
 
 foreach ($svc in $Services) {
     $tag = if ($Registry) { "$Registry/$($svc.Image):latest" } else { "$($svc.Image):latest" }
     $ctx = Join-Path $RootDir "services\$($svc.Dir)"
     Write-Host "`n==> Building $tag from $ctx ..." -ForegroundColor Green
-    docker build --pull -t $tag $ctx
+    docker build -t $tag $ctx
     if ($LASTEXITCODE -ne 0) { throw "Docker build failed for $tag" }
 
     if ($Push) {
@@ -44,8 +44,16 @@ foreach ($svc in $Services) {
         Write-Host "==> Pushing $tag to Docker Hub..." -ForegroundColor Yellow
         docker push $tag
         if ($LASTEXITCODE -ne 0) { throw "Docker push failed for $tag" }
+    } else {
+        Write-Host "==> Loading $tag into Minikube..." -ForegroundColor Cyan
+        minikube -p minikube image load $tag --overwrite=true
+        if ($LASTEXITCODE -ne 0) { throw "minikube image load failed for $tag" }
     }
 }
 
 Write-Host "`nAll 8 microservice images built successfully!" -ForegroundColor Cyan
-docker images | Select-String "ecommerce-"
+if ($Push) {
+    docker images | Select-String "ecommerce-"
+} else {
+    minikube -p minikube image ls | Select-String "ecommerce-"
+}
